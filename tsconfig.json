@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "moduleDetection": "force",
+    "strict": true,
+    "noUncheckedIndexedAccess": false,
+    "noEmit": true,
+    "declaration": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": false,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "useDefineForClassFields": false,
+    "types": ["node"]
+  },
+  // Only TypeScript: `.mjs` files would need `allowJs`/`checkJs` to be looked
+  // at, and without them TypeScript drops them from the program silently. The
+  // build scripts are covered by eslint instead.
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

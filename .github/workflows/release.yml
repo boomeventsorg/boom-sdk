@@ -1,0 +1,61 @@
+name: Release
+
+# Publishing is driven by a tag, so the released commit is the tagged one and
+# nothing else. `pnpm version <bump>` writes package.json, runs the `version`
+# script that syncs src/core/version.ts, commits and tags in one go:
+#
+#   pnpm version patch && git push --follow-tags
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  # Required for npm provenance: the job signs the package with a short-lived
+  # OIDC token, so npm can attest which workflow and which commit built it.
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Reads the version from packageManager in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          # Writes the .npmrc that picks up NODE_AUTH_TOKEN below.
+          registry-url: https://registry.npmjs.org
+
+      - run: pnpm install --frozen-lockfile
+
+      # The same gate as CI. A tag is not a reason to skip it — this is the
+      # build that reaches consumers.
+      - run: pnpm run typecheck
+      - run: pnpm run lint
+      - run: pnpm run format:check
+      - run: pnpm run test
+      - run: pnpm run build
+      - run: pnpm dlx publint
+
+      # A tag that disagrees with package.json would publish a version nobody
+      # can find from the repository, so stop before that happens.
+      - name: Tag matches package.json
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$pkg" ]; then
+            echo "Tag $GITHUB_REF_NAME implies $tag, package.json says $pkg."
+            exit 1
+          fi
+
+      # --no-git-checks: pnpm otherwise refuses to publish from a detached HEAD,
+      # which is exactly what a tag checkout is.
+      - run: pnpm publish --access public --provenance --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

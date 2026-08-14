@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Lets the smoke job be triggered by hand from the Actions tab.
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Reads the version from packageManager in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Types first: a broken regeneration shows up here before anything else.
+      - run: pnpm run typecheck
+
+      - run: pnpm run lint
+
+      # Generated output is excluded: the barrels are written by
+      # scripts/build-barrels.mjs, so formatting them would fail this the next
+      # time anyone regenerates.
+      - run: pnpm run format:check
+
+      # Unit tests use a stubbed fetch — no network, no credentials.
+      - run: pnpm run test
+
+      - run: pnpm run build
+
+      # `pack --dry-run` only lists what would ship. publint is what actually
+      # checks the exports map, the ESM/CJS pairing and the types entries — the
+      # packaging mistakes that are invisible until someone installs the thing.
+      - run: pnpm pack --dry-run
+      - run: pnpm dlx publint
+
+  smoke:
+    # Hits the platform with a real API key, so it is opt-in rather than a gate
+    # on every PR: a platform outage should not fail an unrelated change.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Reads the version from packageManager in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - run: pnpm run smoke
+        env:
+          BOOM_API_KEY: ${{ secrets.BOOM_API_KEY }}
