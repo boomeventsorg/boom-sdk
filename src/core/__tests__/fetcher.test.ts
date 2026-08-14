@@ -7,6 +7,7 @@ import { fetchSequence, jsonResponse } from './helpers'
 
 function options(overrides: Partial<ResolvedOptions> = {}): ResolvedOptions {
     return {
+        baseUrl: 'https://platform.boomevents.org',
         headers: {},
         fetch: fetchSequence(jsonResponse({})).fetch,
         timeoutMs: 0,

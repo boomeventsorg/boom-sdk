@@ -248,7 +248,15 @@ Works as-is: no Node built-ins, no `axios`. Set `timeoutMs` below your platform'
 BOOM_API_KEY=<organizer API key>
 ```
 
-The key is the only secret the SDK needs; the gateway URL is built in. See [authentication](authentication.md).
+The key is the only secret the SDK needs. To develop against the development gateway, add `BOOM_API_URL` and narrow it where you build the client:
+
+```ts
+import { asBoomBaseUrl, BOOM_BASE_URL } from '@boomevents/sdk'
+
+const baseUrl = asBoomBaseUrl(process.env.BOOM_API_URL) ?? BOOM_BASE_URL
+```
+
+See [authentication](authentication.md).
 
 ## A worked example
 

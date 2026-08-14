@@ -1,3 +1,4 @@
+import type { BoomBaseUrl } from './environments'
 import type { FetchAPI, HTTPHeaders, Middleware } from './types'
 
 /** Token, or anything that can produce one — sync or async, per request. */
@@ -43,6 +44,17 @@ export interface BoomClientOptions {
      * Mutually exclusive with `apiKey`; if both are set, `token` wins.
      */
     token?: TokenProvider
+
+    /**
+     * Which gateway to call. Defaults to production (`BOOM_BASE_URL`).
+     *
+     * Only the known gateways are accepted — production and development — and
+     * anything else throws `BoomConfigError` at construction. The client sends
+     * your API key to this host on its first call, so it is not a free-form
+     * URL. Reading one from an environment variable? Narrow it with
+     * `asBoomBaseUrl` first.
+     */
+    baseUrl?: BoomBaseUrl
 
     /** Headers merged into every request. Per-request headers win. */
     headers?: HTTPHeaders
@@ -92,6 +104,7 @@ export type ResolvedRetryOptions = Required<RetryOptions>
 export interface ResolvedOptions {
     apiKey?: string
     token?: TokenProvider
+    baseUrl: string
     headers: HTTPHeaders
     fetch: FetchAPI
     timeoutMs: number

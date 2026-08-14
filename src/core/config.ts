@@ -1,4 +1,5 @@
 import { type ApiKeyTokenProvider, createApiKeyTokenProvider } from './api-key'
+import { BOOM_BASE_URL, BOOM_BASE_URLS } from './environments'
 import { BoomConfigError } from './errors'
 import { createFetcher } from './fetcher'
 import {
@@ -15,9 +16,6 @@ import {
 } from './options'
 import type { ConfigurationParameters, FetchAPI, HTTPHeaders } from './types'
 import { SDK_VERSION } from './version'
-
-/** The platform gateway. Every request the SDK makes goes here. */
-export const BOOM_BASE_URL = 'https://platform.boomevents.org'
 
 /** Auth endpoint per surface — where an API key is exchanged for a token. */
 export const AUTH_PATHS = {
@@ -55,7 +53,7 @@ export function createBoomConfig(
         ? undefined
         : resolved.apiKey
           ? createApiKeyTokenProvider({
-                baseUrl: BOOM_BASE_URL,
+                baseUrl: resolved.baseUrl,
                 apiKey: resolved.apiKey,
                 path: AUTH_PATHS[surface],
                 // Exchange goes through the same fetcher, so it inherits the
@@ -70,7 +68,7 @@ export function createBoomConfig(
     return {
         tokenProvider,
         configuration: {
-            basePath: BOOM_BASE_URL,
+            basePath: resolved.baseUrl,
             headers: resolved.headers,
             credentials: resolved.credentials,
             fetchApi: fetcher,
@@ -113,9 +111,21 @@ export function resolveOptions(options: BoomClientOptions): ResolvedOptions {
         )
     }
 
+    // Checked rather than trusted: `baseUrl` usually arrives from an env
+    // variable, and the API key goes out on the first request to whatever it
+    // names. A value that is not one of ours must never get that key.
+    const baseUrl = options.baseUrl ?? BOOM_BASE_URL
+
+    if (!(BOOM_BASE_URLS as readonly string[]).includes(baseUrl)) {
+        throw new BoomConfigError(
+            `baseUrl must be one of ${BOOM_BASE_URLS.join(' or ')}, got "${baseUrl}"`,
+        )
+    }
+
     return {
         apiKey: options.apiKey,
         token: options.token,
+        baseUrl,
         headers: buildHeaders(options),
         fetch: fetchImpl,
         timeoutMs: options.timeoutMs ?? 30_000,

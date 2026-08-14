@@ -60,7 +60,15 @@ await boom.events.publishEventV1({
 })
 ```
 
-There is no `baseUrl` to configure: every request goes to `https://platform.boomevents.org`, exported as `BOOM_BASE_URL` if you need it for logging.
+Every request goes to `https://platform.boomevents.org` unless you say otherwise. `baseUrl` switches gateways, and it takes one of two known hosts rather than a free-form URL — the client sends your API key to whatever it names, so a typo must not be able to hand that key to somebody else:
+
+```ts
+import { BOOM_DEV_BASE_URL } from '@boomevents/sdk'
+
+const boom = createStorefrontClient({ apiKey, baseUrl: BOOM_DEV_BASE_URL })
+```
+
+Reading it from the environment? `asBoomBaseUrl` narrows a string to a known gateway and returns `null` for anything else.
 
 ## Always send `currency`
 

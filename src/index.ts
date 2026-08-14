@@ -17,12 +17,18 @@ export {
 } from './core/api-key'
 export {
     AUTH_PATHS,
-    BOOM_BASE_URL,
     type BoomConfigResult,
     type BoomSurface,
     createBoomConfig,
     resolveOptions,
 } from './core/config'
+export {
+    asBoomBaseUrl,
+    BOOM_BASE_URL,
+    BOOM_BASE_URLS,
+    BOOM_DEV_BASE_URL,
+    type BoomBaseUrl,
+} from './core/environments'
 export {
     BoomApiError,
     type BoomApiErrorInit,

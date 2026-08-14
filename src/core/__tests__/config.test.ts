@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { AUTH_PATHS, createBoomConfig, resolveOptions } from '../config'
 import {
-    AUTH_PATHS,
     BOOM_BASE_URL,
-    createBoomConfig,
-    resolveOptions,
-} from '../config'
+    BOOM_DEV_BASE_URL,
+    asBoomBaseUrl,
+} from '../environments'
 import { BoomConfigError } from '../errors'
 import { DEFAULT_RETRY } from '../options'
 import { SDK_VERSION } from '../version'
@@ -134,14 +134,97 @@ describe('resolveOptions', () => {
     })
 })
 
+describe('baseUrl', () => {
+    it('defaults to production', () => {
+        expect(resolveOptions(KEY).baseUrl).toBe(BOOM_BASE_URL)
+    })
+
+    it('accepts the development gateway', () => {
+        expect(
+            resolveOptions({ ...KEY, baseUrl: BOOM_DEV_BASE_URL }).baseUrl,
+        ).toBe(BOOM_DEV_BASE_URL)
+    })
+
+    it('refuses a host that is not one of ours', () => {
+        // The API key goes to this host on the first call, so an arbitrary one
+        // is a credential leak, not a misconfiguration to shrug at.
+        expect(() =>
+            resolveOptions({
+                ...KEY,
+                baseUrl: 'https://evil.example.com' as never,
+            }),
+        ).toThrow(BoomConfigError)
+    })
+
+    it('names the allowed gateways when it refuses one', () => {
+        expect(() =>
+            resolveOptions({
+                ...KEY,
+                baseUrl: 'http://localhost:3000' as never,
+            }),
+        ).toThrow(
+            /platform\.boomevents\.org or https:\/\/platform\.boomevents\.dev/,
+        )
+    })
+
+    it('exchanges the API key against the gateway it was given', async () => {
+        const calls: string[] = []
+        const fetch = (async (url: string) => {
+            calls.push(url)
+            return new Response(
+                JSON.stringify({
+                    accessToken: 'jwt',
+                    tokenType: 'Bearer',
+                    expiresIn: 3600,
+                }),
+                { headers: { 'Content-Type': 'application/json' } },
+            )
+        }) as never
+
+        const { tokenProvider } = createBoomConfig(
+            { ...KEY, baseUrl: BOOM_DEV_BASE_URL, fetch },
+            'storefront',
+        )
+
+        await tokenProvider!()
+
+        // The token endpoint must follow the gateway; exchanging against
+        // production and then calling development would fail every request.
+        expect(calls[0]).toBe(
+            `${BOOM_DEV_BASE_URL}/organizer-storefront/v1/auth/token`,
+        )
+    })
+})
+
+describe('asBoomBaseUrl', () => {
+    it('narrows a known gateway, with or without a trailing slash', () => {
+        expect(asBoomBaseUrl(BOOM_DEV_BASE_URL)).toBe(BOOM_DEV_BASE_URL)
+        expect(asBoomBaseUrl(`${BOOM_BASE_URL}/`)).toBe(BOOM_BASE_URL)
+    })
+
+    it('returns null for anything else, including undefined', () => {
+        expect(asBoomBaseUrl(undefined)).toBeNull()
+        expect(asBoomBaseUrl('')).toBeNull()
+        expect(asBoomBaseUrl('https://platform.boomevents.com')).toBeNull()
+    })
+})
+
 describe('createBoomConfig', () => {
     it('produces the parameter object a generated Configuration accepts', () => {
         const { configuration } = createBoomConfig(KEY, 'storefront')
 
-        // The gateway is fixed — there is nothing to point elsewhere.
         expect(configuration.basePath).toBe(BOOM_BASE_URL)
         expect(typeof configuration.fetchApi).toBe('function')
         expect(configuration.credentials).toBe('same-origin')
+    })
+
+    it('points at the development gateway when asked', () => {
+        const { configuration } = createBoomConfig(
+            { ...KEY, baseUrl: BOOM_DEV_BASE_URL },
+            'storefront',
+        )
+
+        expect(configuration.basePath).toBe(BOOM_DEV_BASE_URL)
     })
 
     it('builds a token provider from an API key', () => {

@@ -25,11 +25,39 @@ const boom = createStorefrontClient({
 })
 ```
 
-There is no host to configure. Every request goes to `https://platform.boomevents.org`, exported as `BOOM_BASE_URL` for logging or a health check of your own:
+Every request goes to `https://platform.boomevents.org` by default:
 
 ```ts
 import { BOOM_BASE_URL } from '@boomevents/sdk'
 ```
+
+## Choosing a gateway
+
+`baseUrl` points the client at development instead. It accepts one of two known hosts, not an arbitrary URL — the first call sends your API key to whatever it names, so a typo or a stale `.env` must not be able to leak it:
+
+```ts
+import { BOOM_DEV_BASE_URL } from '@boomevents/sdk'
+
+const boom = createStorefrontClient({ apiKey, baseUrl: BOOM_DEV_BASE_URL })
+```
+
+| Export              | Host                                                        |
+| ------------------- | ----------------------------------------------------------- |
+| `BOOM_BASE_URL`     | `https://platform.boomevents.org` — production, the default |
+| `BOOM_DEV_BASE_URL` | `https://platform.boomevents.dev` — development             |
+| `BOOM_BASE_URLS`    | both, as a tuple                                            |
+
+Anything else throws `BoomConfigError` while the client is being built, not at the first request.
+
+Coming from an environment variable, a value is a plain `string` and will not typecheck. `asBoomBaseUrl` narrows it, returning `null` when it is not a known gateway:
+
+```ts
+import { asBoomBaseUrl, BOOM_BASE_URL } from '@boomevents/sdk'
+
+const baseUrl = asBoomBaseUrl(process.env.BOOM_API_URL) ?? BOOM_BASE_URL
+```
+
+The token exchange follows the gateway you pick, so a development key never reaches production and vice versa.
 
 ## The one thing to know first: the organizer comes from the key
 
@@ -218,6 +246,10 @@ const boom = createStorefrontClient({
   // Or a token you manage yourself. A function is resolved per request —
   // see docs/authentication.md. Wins over apiKey if both are set.
   token: () => getAccessToken(),
+
+  // Which gateway to call. BOOM_BASE_URL (production) by default; only the
+  // known gateways are accepted
+  baseUrl: BOOM_DEV_BASE_URL,
 
   // Merged into every request; per-request headers win
   headers: { 'X-Correlation-Id': correlationId },
